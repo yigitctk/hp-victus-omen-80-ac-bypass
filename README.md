@@ -5,6 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-0078D6?style=flat-square)](#requirements--compatibility)
 [![Driverless](https://img.shields.io/badge/Kernel%20Driver-None%20(Native%20ACPI%2FWMI)-22C55E?style=flat-square)](#how-it-works)
 [![Languages](https://img.shields.io/badge/UI%20Languages-EN%20%7C%20TR%20%7C%20DE%20%7C%20ES%20%7C%20FR%20%7C%20PT-00C6FF?style=flat-square)](#features)
+[![Themes](https://img.shields.io/badge/Themes-4%20Palettes%20%C3%97%20Dark%2FLight-FF2E54?style=flat-square)](#screenshots)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square)](LICENSE)
 
 A lightweight, **driverless** Windows service and modern desktop/tray control center that adds a real **hardware-level 80% battery charge limit** to **HP Victus** and compatible **HP OMEN / Pavilion** laptops — **without sacrificing AC gaming performance**.
@@ -27,9 +28,25 @@ Many HP Victus models lack an 80% charge threshold option in BIOS or OMEN Gaming
 </table>
 
 <details>
-<summary>More screenshots (Turkish Dark & Light Themes)</summary>
+<summary>Explore All 4 Built-In Color Palettes & Turkish UI Screenshots</summary>
 <br/>
 <table>
+  <tr>
+    <th align="center">OMEN Crimson & Obsidian</th>
+    <th align="center">Victus Cobalt & Electric Cyan</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dark-en.png" alt="OMEN Crimson Palette" width="420"/></td>
+    <td><img src="docs/screenshots/palette-cobalt.png" alt="Victus Cobalt Palette" width="420"/></td>
+  </tr>
+  <tr>
+    <th align="center">Emerald Carbon</th>
+    <th align="center">Hyper Violet & Plasma Cyan</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/palette-emerald.png" alt="Emerald Carbon Palette" width="420"/></td>
+    <td><img src="docs/screenshots/palette-violet.png" alt="Hyper Violet Palette" width="420"/></td>
+  </tr>
   <tr>
     <th align="center">Koyu Tema (Türkçe)</th>
     <th align="center">Açık Tema (Türkçe)</th>
@@ -50,7 +67,7 @@ Many HP Victus models lack an 80% charge threshold option in BIOS or OMEN Gaming
 - **Smart Hysteresis & Self-Healing:** Stops charging at `80%` and resumes at `75%` (fully customizable + `70% / 80% / 90%` quick presets). Automatically re-applies protection after sleep/wake, reboot, or if another HP utility resets the EC state.
 - **Shutdown Protection (`Off-Mode`):** Keeps charging blocked (`SBIS` or `SBTC`) even while the laptop is powered off and plugged in overnight.
 - **One-Shot 100% Travel Mode:** Need a full charge before leaving home? Click **"Charge to 100% Once (Travel Mode)"** — it tops up to 100% once and automatically re-engages your 80% limit afterward.
-- **Dark & Light Themes + 6 Languages:** Instant switching between **Dark / Light themes** (including native Windows 11 title bar & tray menu) and **6 languages** (`English`, `Türkçe`, `Deutsch`, `Español`, `Français`, `Português`) with zero restart.
+- **Modern Fluent UI + 4 Color Palettes + Dark & Light Themes + 6 Languages:** Custom-drawn rounded controls (Fluent Toggle Switch, `[ − ] 80% [ + ]` stepper, sleek vector dropdowns — zero legacy Win32 controls), instant switching across **4 color palettes** (`OMEN Crimson`, `Victus Cobalt`, `Emerald Carbon`, `Hyper Violet`), **Dark / Light themes** (including native Windows 11 title bar & tray menu), and **6 languages** (`English`, `Türkçe`, `Deutsch`, `Español`, `Français`, `Português`) with zero restart.
 - **100% Offline & Safe Uninstall:** Zero telemetry, zero network access, and running `Uninstall.cmd` always restores normal (`Auto`) firmware charging before removing the service.
 
 ---
@@ -153,6 +170,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 - **Hardware:** HP Victus, HP OMEN, and compatible HP laptops whose ACPI DSDT/SSDT implements `GBCO`/`SBCO` (`CommandType = 0x2B`).
   - Verified hardware: **HP Victus 16-s1xxx (BIOS F.15)** — full `SBIS (4)` / `SBTC (3)` / `Auto (0)` support, full AC GPU TGP verified.
   - Because compatibility is queried dynamically at runtime, running `Install.cmd` safely detects whether your board supports `0x2B` without flashing BIOS or writing raw EC ports.
+
+---
+
+## Safety & Battery Health FAQ
+
+- **Does using this long-term harm the battery?** No — the exact opposite. High voltage (`100%` / `~13.15 V` on a 3S pack) combined with gaming heat is the primary accelerator of Li-Po capacity fade. Holding at `80%` (`~12.61 V`, `0.0 W` flow) dramatically slows chemical aging. *(Tip: once every 2–3 months, use **Travel Mode (100% Once)** and do a normal discharge down to ~20% to keep the battery gauge calibrated.)*
+- **Can it damage my motherboard, BIOS, or GPU?** No. It never flashes BIOS, never modifies voltages/fan curves, never writes raw EC I/O ports (`0x62/0x66`), and never uses force-discharge (`WACL = 1`). It only toggles HP's official firmware `SBIS` charge-inhibit switch via Windows' signed `wmiacpi.sys` WMI bridge.
+- **What if I uninstall or reinstall Windows?** Always run `Uninstall.cmd` first — it automatically restores `Auto` (`0x0000`) charging before removing the service. Even if an OS is wiped while `SBIS` is active, a standard HP EC hard reset (unplug AC, hold power button 15 seconds) resets the EC immediately.
 
 ---
 

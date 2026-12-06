@@ -11,200 +11,6 @@ using VictusBattery.Core;
 
 namespace VictusBattery.TrayApp
 {
-    internal static class ThemeStorage
-    {
-        private static readonly string ThemeDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VictusPilLimiter");
-
-        private static readonly string ThemeFilePath = Path.Combine(ThemeDir, "ui-theme.txt");
-
-        public static bool LoadIsDark()
-        {
-            try
-            {
-                if (!File.Exists(ThemeFilePath))
-                {
-                    return true;
-                }
-
-                string content = File.ReadAllText(ThemeFilePath, Encoding.UTF8);
-                if (content != null && string.Equals(content.Trim(), "light", StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-            }
-            catch
-            {
-            }
-
-            return true;
-        }
-
-        public static void SaveIsDark(bool isDark)
-        {
-            try
-            {
-                if (!Directory.Exists(ThemeDir))
-                {
-                    Directory.CreateDirectory(ThemeDir);
-                }
-
-                File.WriteAllText(ThemeFilePath, isDark ? "dark" : "light", Encoding.UTF8);
-            }
-            catch
-            {
-            }
-        }
-    }
-
-    internal sealed class ThemePalette
-    {
-        public bool IsDark;
-        public Color Bg;
-        public Color CardBg;
-        public Color CardBorder;
-        public Color InputBg;
-        public Color Text;
-        public Color MutedText;
-        public Color Accent;
-        public Color Emerald;
-        public Color Amber;
-        public Color Red;
-
-        public Color BannerBg;
-        public Color BannerBorder;
-        public Color BannerText;
-
-        public Color PrimaryBtnBg;
-        public Color PrimaryBtnBorder;
-        public Color PrimaryBtnFore;
-
-        public Color SecondaryBtnBg;
-        public Color SecondaryBtnBorder;
-        public Color SecondaryBtnFore;
-
-        public Color GhostBtnBg;
-        public Color GhostBtnBorder;
-        public Color GhostBtnFore;
-
-        public Color BypassActiveBg;
-        public Color BypassActiveBorder;
-        public Color BypassActiveFore;
-
-        public Color DangerBtnBg;
-        public Color DangerBtnBorder;
-        public Color DangerBtnFore;
-
-        public Color PresetActiveBg;
-        public Color PresetActiveBorder;
-        public Color PresetActiveFore;
-
-        public Color ToggleHoverBg;
-        public Color MarkerColor;
-
-        public static ThemePalette Dark()
-        {
-            ThemePalette p = new ThemePalette();
-            p.IsDark = true;
-            p.Bg = Color.FromArgb(15, 20, 30);
-            p.CardBg = Color.FromArgb(24, 32, 47);
-            p.CardBorder = Color.FromArgb(40, 52, 75);
-            p.InputBg = Color.FromArgb(17, 23, 35);
-            p.Text = Color.FromArgb(241, 245, 249);
-            p.MutedText = Color.FromArgb(148, 163, 184);
-            p.Accent = Color.FromArgb(0, 198, 255);
-            p.Emerald = Color.FromArgb(34, 197, 94);
-            p.Amber = Color.FromArgb(245, 158, 11);
-            p.Red = Color.FromArgb(239, 68, 68);
-
-            p.BannerBg = Color.FromArgb(20, 39, 58);
-            p.BannerBorder = Color.FromArgb(0, 140, 190);
-            p.BannerText = Color.FromArgb(215, 236, 250);
-
-            p.PrimaryBtnBg = Color.FromArgb(0, 148, 200);
-            p.PrimaryBtnBorder = Color.FromArgb(0, 198, 255);
-            p.PrimaryBtnFore = Color.White;
-
-            p.SecondaryBtnBg = Color.FromArgb(38, 48, 68);
-            p.SecondaryBtnBorder = Color.FromArgb(66, 80, 106);
-            p.SecondaryBtnFore = p.Text;
-
-            p.GhostBtnBg = Color.FromArgb(29, 38, 56);
-            p.GhostBtnBorder = Color.FromArgb(56, 68, 92);
-            p.GhostBtnFore = p.MutedText;
-
-            p.BypassActiveBg = Color.FromArgb(120, 72, 14);
-            p.BypassActiveBorder = p.Amber;
-            p.BypassActiveFore = Color.White;
-
-            p.DangerBtnBg = Color.FromArgb(180, 42, 42);
-            p.DangerBtnBorder = p.Red;
-            p.DangerBtnFore = Color.White;
-
-            p.PresetActiveBg = Color.FromArgb(14, 58, 78);
-            p.PresetActiveBorder = p.Accent;
-            p.PresetActiveFore = p.Accent;
-
-            p.ToggleHoverBg = Color.FromArgb(34, 45, 66);
-            p.MarkerColor = Color.FromArgb(235, 255, 255, 255);
-            return p;
-        }
-
-        public static ThemePalette Light()
-        {
-            ThemePalette p = new ThemePalette();
-            p.IsDark = false;
-            p.Bg = Color.FromArgb(243, 246, 251);
-            p.CardBg = Color.FromArgb(255, 255, 255);
-            p.CardBorder = Color.FromArgb(213, 223, 236);
-            p.InputBg = Color.FromArgb(248, 250, 252);
-            p.Text = Color.FromArgb(15, 23, 42);
-            p.MutedText = Color.FromArgb(100, 116, 139);
-            p.Accent = Color.FromArgb(2, 132, 199);
-            p.Emerald = Color.FromArgb(21, 128, 61);
-            p.Amber = Color.FromArgb(180, 83, 9);
-            p.Red = Color.FromArgb(220, 38, 38);
-
-            p.BannerBg = Color.FromArgb(224, 242, 254);
-            p.BannerBorder = Color.FromArgb(125, 211, 252);
-            p.BannerText = Color.FromArgb(12, 74, 110);
-
-            p.PrimaryBtnBg = Color.FromArgb(2, 132, 199);
-            p.PrimaryBtnBorder = Color.FromArgb(3, 105, 161);
-            p.PrimaryBtnFore = Color.White;
-
-            p.SecondaryBtnBg = Color.FromArgb(241, 245, 249);
-            p.SecondaryBtnBorder = Color.FromArgb(203, 213, 225);
-            p.SecondaryBtnFore = p.Text;
-
-            p.GhostBtnBg = Color.FromArgb(248, 250, 252);
-            p.GhostBtnBorder = Color.FromArgb(203, 213, 225);
-            p.GhostBtnFore = p.MutedText;
-
-            p.BypassActiveBg = Color.FromArgb(254, 243, 199);
-            p.BypassActiveBorder = p.Amber;
-            p.BypassActiveFore = Color.FromArgb(146, 64, 14);
-
-            p.DangerBtnBg = p.Red;
-            p.DangerBtnBorder = Color.FromArgb(185, 28, 28);
-            p.DangerBtnFore = Color.White;
-
-            p.PresetActiveBg = Color.FromArgb(224, 242, 254);
-            p.PresetActiveBorder = p.Accent;
-            p.PresetActiveFore = Color.FromArgb(3, 105, 161);
-
-            p.ToggleHoverBg = Color.FromArgb(226, 232, 240);
-            p.MarkerColor = Color.FromArgb(220, 15, 23, 42);
-            return p;
-        }
-
-        public static ThemePalette For(bool isDark)
-        {
-            return isDark ? Dark() : Light();
-        }
-    }
-
     internal sealed class TrayApplicationContext : ApplicationContext
     {
         private const string ShowWindowEventName = @"Local\VictusPilKontrolShowEvent";
@@ -234,6 +40,7 @@ namespace VictusBattery.TrayApp
         private bool _exiting;
         private bool _disposed;
         private bool _isDarkTheme;
+        private string _paletteKey;
 
         private Icon _currentIcon;
         private IntPtr _currentIconHandle = IntPtr.Zero;
@@ -250,6 +57,7 @@ namespace VictusBattery.TrayApp
             }
 
             _isDarkTheme = ThemeStorage.LoadIsDark();
+            _paletteKey = ThemeStorage.LoadPalette();
             _stopEvent = new ManualResetEvent(false);
             _pollNowEvent = new AutoResetEvent(false);
 
@@ -275,7 +83,7 @@ namespace VictusBattery.TrayApp
             _contextMenu.Items.Add(new ToolStripSeparator());
             _contextMenu.Items.Add(_menuExitItem);
 
-            ApplyTheme(_isDarkTheme);
+            ApplyTheme(_isDarkTheme, _paletteKey);
 
             _notifyIcon = new NotifyIcon();
             _notifyIcon.ContextMenuStrip = _contextMenu;
@@ -300,19 +108,36 @@ namespace VictusBattery.TrayApp
             get { return _isDarkTheme; }
         }
 
+        public string PaletteKey
+        {
+            get { return _paletteKey; }
+        }
+
         public void ApplyTheme(bool isDark)
         {
+            ApplyTheme(isDark, _paletteKey);
+        }
+
+        public void ApplyTheme(bool isDark, string paletteKey)
+        {
             _isDarkTheme = isDark;
+            _paletteKey = ThemePalettes.NormalizePaletteKey(paletteKey);
+
             if (_contextMenu == null || _contextMenu.IsDisposed)
             {
                 return;
             }
 
-            ThemePalette palette = ThemePalette.For(isDark);
-            _contextMenu.Renderer = new ThemedMenuRenderer(isDark);
-            _contextMenu.BackColor = palette.CardBg;
-            _contextMenu.ForeColor = palette.Text;
+            ThemeColors colors = ThemePalettes.Get(_paletteKey, _isDarkTheme);
+            _contextMenu.Renderer = new ModernMenuRenderer(colors);
+            _contextMenu.BackColor = colors.MenuBg;
+            _contextMenu.ForeColor = colors.Text;
             _contextMenu.Invalidate();
+
+            if (_notifyIcon != null && _currentIcon != null)
+            {
+                ApplyTrayIcon(_lastIconPercent, _lastIconState);
+            }
         }
 
         public LimiterStatus GetLatestStatus()
@@ -663,31 +488,32 @@ namespace VictusBattery.TrayApp
 
         private void ApplyTrayIcon(int percentage, int stateCode)
         {
+            ThemeColors trayColors = ThemePalettes.Get(_paletteKey, true);
             Color accentColor;
             Color secondaryAccent;
             bool showShield = false;
 
             if (stateCode == 0)
             {
-                accentColor = Color.FromArgb(239, 68, 68);
-                secondaryAccent = Color.FromArgb(185, 28, 28);
+                accentColor = trayColors.Red;
+                secondaryAccent = ThemePalettes.Blend(trayColors.Red, Color.Black, 0.25);
             }
             else if (stateCode == 1)
             {
-                accentColor = Color.FromArgb(34, 197, 94);
-                secondaryAccent = Color.FromArgb(0, 198, 255);
+                accentColor = trayColors.Emerald;
+                secondaryAccent = trayColors.AccentSecondary;
                 showShield = true;
             }
             else if (stateCode == 2)
             {
-                accentColor = Color.FromArgb(0, 198, 255);
-                secondaryAccent = Color.FromArgb(14, 165, 233);
+                accentColor = trayColors.Accent;
+                secondaryAccent = trayColors.AccentSecondary;
                 showShield = true;
             }
             else
             {
-                accentColor = Color.FromArgb(245, 158, 11);
-                secondaryAccent = Color.FromArgb(217, 119, 6);
+                accentColor = trayColors.Amber;
+                secondaryAccent = ThemePalettes.Blend(trayColors.Amber, Color.Black, 0.20);
             }
 
             string label;
@@ -713,7 +539,7 @@ namespace VictusBattery.TrayApp
 
                 Rectangle bgRect = new Rectangle(1, 1, 29, 29);
                 using (GraphicsPath bgPath = CreateRoundedRect(bgRect, 7))
-                using (SolidBrush bgBrush = new SolidBrush(Color.FromArgb(15, 20, 30)))
+                using (SolidBrush bgBrush = new SolidBrush(trayColors.Bg))
                 using (LinearGradientBrush borderBrush = new LinearGradientBrush(
                     bgRect, accentColor, secondaryAccent, LinearGradientMode.ForwardDiagonal))
                 using (Pen borderPen = new Pen(borderBrush, 2.6f))
@@ -724,7 +550,7 @@ namespace VictusBattery.TrayApp
 
                 if (showShield)
                 {
-                    using (SolidBrush dotBrush = new SolidBrush(Color.FromArgb(34, 197, 94)))
+                    using (SolidBrush dotBrush = new SolidBrush(trayColors.Emerald))
                     {
                         g.FillEllipse(dotBrush, 22, 3, 7, 7);
                     }
@@ -1003,143 +829,6 @@ namespace VictusBattery.TrayApp
             path.CloseFigure();
 
             return path;
-        }
-
-        private sealed class ThemedColorTable : ProfessionalColorTable
-        {
-            private readonly bool _isDark;
-            private readonly Color _bg;
-            private readonly Color _hoverBg;
-            private readonly Color _border;
-            private readonly Color _accent;
-            private readonly Color _separator;
-            private readonly Color _checkBg;
-            private readonly Color _checkSelectedBg;
-
-            public ThemedColorTable(bool isDark)
-            {
-                _isDark = isDark;
-                ThemePalette palette = ThemePalette.For(isDark);
-                _bg = palette.CardBg;
-                _hoverBg = isDark ? Color.FromArgb(37, 47, 66) : Color.FromArgb(226, 232, 240);
-                _border = palette.CardBorder;
-                _accent = palette.Accent;
-                _separator = palette.CardBorder;
-                _checkBg = isDark ? Color.FromArgb(16, 62, 78) : Color.FromArgb(224, 242, 254);
-                _checkSelectedBg = isDark ? Color.FromArgb(18, 78, 98) : Color.FromArgb(186, 230, 253);
-            }
-
-            public override Color MenuItemSelected
-            {
-                get { return _hoverBg; }
-            }
-
-            public override Color MenuItemSelectedGradientBegin
-            {
-                get { return _hoverBg; }
-            }
-
-            public override Color MenuItemSelectedGradientEnd
-            {
-                get { return _hoverBg; }
-            }
-
-            public override Color MenuItemBorder
-            {
-                get { return _accent; }
-            }
-
-            public override Color MenuBorder
-            {
-                get { return _border; }
-            }
-
-            public override Color ToolStripDropDownBackground
-            {
-                get { return _bg; }
-            }
-
-            public override Color ImageMarginGradientBegin
-            {
-                get { return _bg; }
-            }
-
-            public override Color ImageMarginGradientMiddle
-            {
-                get { return _bg; }
-            }
-
-            public override Color ImageMarginGradientEnd
-            {
-                get { return _bg; }
-            }
-
-            public override Color SeparatorDark
-            {
-                get { return _separator; }
-            }
-
-            public override Color SeparatorLight
-            {
-                get { return _separator; }
-            }
-
-            public override Color CheckBackground
-            {
-                get { return _checkBg; }
-            }
-
-            public override Color CheckSelectedBackground
-            {
-                get { return _checkSelectedBg; }
-            }
-        }
-
-        private sealed class ThemedMenuRenderer : ToolStripProfessionalRenderer
-        {
-            private readonly Color _textColor;
-            private readonly Color _disabledColor;
-            private readonly Color _checkBg;
-            private readonly Color _checkBorder;
-            private readonly Color _checkMark;
-
-            public ThemedMenuRenderer(bool isDark)
-                : base(new ThemedColorTable(isDark))
-            {
-                RoundedEdges = false;
-                ThemePalette palette = ThemePalette.For(isDark);
-                _textColor = palette.Text;
-                _disabledColor = isDark ? Color.FromArgb(110, 122, 142) : Color.FromArgb(148, 163, 184);
-                _checkBg = isDark ? Color.FromArgb(14, 58, 74) : Color.FromArgb(224, 242, 254);
-                _checkBorder = palette.Accent;
-                _checkMark = palette.Emerald;
-            }
-
-            protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
-            {
-                e.TextColor = e.Item.Enabled ? _textColor : _disabledColor;
-                base.OnRenderItemText(e);
-            }
-
-            protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
-            {
-                Rectangle rect = e.ImageRectangle;
-                using (SolidBrush bg = new SolidBrush(_checkBg))
-                using (Pen border = new Pen(_checkBorder, 1f))
-                {
-                    e.Graphics.FillRectangle(bg, rect);
-                    e.Graphics.DrawRectangle(border, rect);
-                }
-
-                using (Pen checkPen = new Pen(_checkMark, 2f))
-                {
-                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                    Point p1 = new Point(rect.Left + 4, rect.Top + rect.Height / 2);
-                    Point p2 = new Point(rect.Left + rect.Width / 2 - 1, rect.Bottom - 4);
-                    Point p3 = new Point(rect.Right - 4, rect.Top + 4);
-                    e.Graphics.DrawLines(checkPen, new Point[] { p1, p2, p3 });
-                }
-            }
         }
     }
 }

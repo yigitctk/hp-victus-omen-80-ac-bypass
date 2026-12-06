@@ -24,9 +24,10 @@ namespace VictusBattery.TrayApp
             string screenshotPath = null;
             string themeArg = null;
             string langArg = null;
+            string paletteArg = null;
             bool startMinimized = false;
 
-            ParseArgs(args, out screenshotPath, out themeArg, out langArg, out startMinimized);
+            ParseArgs(args, out screenshotPath, out themeArg, out langArg, out paletteArg, out startMinimized);
 
             if (!string.IsNullOrEmpty(screenshotPath))
             {
@@ -43,13 +44,17 @@ namespace VictusBattery.TrayApp
                     }
                 }
 
+                string paletteKey = !string.IsNullOrEmpty(paletteArg)
+                    ? ThemePalettes.NormalizePaletteKey(paletteArg)
+                    : ThemeStorage.LoadPalette();
+
                 string langCode = !string.IsNullOrEmpty(langArg)
                     ? Loc.NormalizeCode(langArg)
                     : Loc.CurrentLanguage;
 
                 try
                 {
-                    MainForm.CaptureScreenshot(screenshotPath, isDark, langCode);
+                    MainForm.CaptureScreenshot(screenshotPath, isDark, langCode, paletteKey);
                     return 0;
                 }
                 catch (Exception ex)
@@ -102,11 +107,13 @@ namespace VictusBattery.TrayApp
             out string screenshotPath,
             out string themeArg,
             out string langArg,
+            out string paletteArg,
             out bool startMinimized)
         {
             screenshotPath = null;
             themeArg = null;
             langArg = null;
+            paletteArg = null;
             startMinimized = false;
 
             if (args == null)
@@ -166,6 +173,19 @@ namespace VictusBattery.TrayApp
                 else if (arg.StartsWith("--lang=", StringComparison.OrdinalIgnoreCase))
                 {
                     langArg = arg.Substring("--lang=".Length);
+                }
+                else if (string.Equals(arg, "--palette", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(arg, "-palette", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(arg, "/palette", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (i + 1 < args.Length)
+                    {
+                        paletteArg = args[++i];
+                    }
+                }
+                else if (arg.StartsWith("--palette=", StringComparison.OrdinalIgnoreCase))
+                {
+                    paletteArg = arg.Substring("--palette=".Length);
                 }
             }
         }

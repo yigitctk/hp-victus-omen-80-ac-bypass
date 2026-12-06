@@ -285,6 +285,7 @@ namespace VictusBattery.TrayApp
             d["ThemeToDark"] = "Dark Theme";
             d["ThemeTooltip"] = "Switch between light and dark interface themes.";
             d["LangTooltip"] = "Select interface language.";
+            d["PaletteTooltip"] = "Select color palette.";
             d["PctFormat"] = "{0}%";
 
             d["BadgeConnecting"] = "CONNECTING...";
@@ -407,6 +408,7 @@ namespace VictusBattery.TrayApp
             d["ThemeToDark"] = "Koyu Tema";
             d["ThemeTooltip"] = "Açık ve koyu arayüz teması arasında geçiş yapar.";
             d["LangTooltip"] = "Arayüz dilini seçin.";
+            d["PaletteTooltip"] = "Renk paletini seçin.";
             d["PctFormat"] = "%{0}";
 
             d["BadgeConnecting"] = "BAĞLANIYOR...";
@@ -529,6 +531,7 @@ namespace VictusBattery.TrayApp
             d["ThemeToDark"] = "Dunkles Design";
             d["ThemeTooltip"] = "Zwischen hellem und dunklem Design wechseln.";
             d["LangTooltip"] = "Sprache der Oberfläche wählen.";
+            d["PaletteTooltip"] = "Farbpalette auswählen.";
             d["PctFormat"] = "{0}%";
 
             d["BadgeConnecting"] = "VERBINDE...";
@@ -651,6 +654,7 @@ namespace VictusBattery.TrayApp
             d["ThemeToDark"] = "Tema Oscuro";
             d["ThemeTooltip"] = "Cambiar entre tema claro y oscuro.";
             d["LangTooltip"] = "Seleccionar idioma de la interfaz.";
+            d["PaletteTooltip"] = "Seleccionar paleta de colores.";
             d["PctFormat"] = "{0}%";
 
             d["BadgeConnecting"] = "CONECTANDO...";
@@ -773,6 +777,7 @@ namespace VictusBattery.TrayApp
             d["ThemeToDark"] = "Thème Sombre";
             d["ThemeTooltip"] = "Basculer entre le thème clair et le thème sombre.";
             d["LangTooltip"] = "Choisir la langue de l'interface.";
+            d["PaletteTooltip"] = "Choisir la palette de couleurs.";
             d["PctFormat"] = "{0}%";
 
             d["BadgeConnecting"] = "CONNEXION...";
@@ -895,6 +900,7 @@ namespace VictusBattery.TrayApp
             d["ThemeToDark"] = "Tema Escuro";
             d["ThemeTooltip"] = "Alternar entre o tema claro e escuro.";
             d["LangTooltip"] = "Selecionar o idioma da interface.";
+            d["PaletteTooltip"] = "Selecionar paleta de cores.";
             d["PctFormat"] = "{0}%";
 
             d["BadgeConnecting"] = "CONECTANDO...";

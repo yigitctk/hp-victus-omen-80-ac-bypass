@@ -5,6 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-0078D6?style=flat-square)](#gereksinimler-ve-uyumluluk)
 [![Sürücüsüz](https://img.shields.io/badge/Çekirdek%20Sürücüsü-Yok%20(Yerleşik%20ACPI%2FWMI)-22C55E?style=flat-square)](#nasıl-çalışır-teknik-mimari)
 [![Diller](https://img.shields.io/badge/Arayüz%20Dilleri-EN%20%7C%20TR%20%7C%20DE%20%7C%20ES%20%7C%20FR%20%7C%20PT-00C6FF?style=flat-square)](#özellikler)
+[![Temalar](https://img.shields.io/badge/Temalar-4%20Renk%20Paleti%20%C3%97%20Koyu%2FAçık-FF2E54?style=flat-square)](#uygulama-görselleri)
 [![Lisans: MIT](https://img.shields.io/badge/Lisans-MIT-F59E0B?style=flat-square)](LICENSE)
 
 BIOS veya OMEN Gaming Hub içinde %80 şarj sınırı bulunmayan **HP Victus** ve uyumlu **HP OMEN / Pavilion** dizüstü bilgisayarlar için geliştirilmiş, **harici çekirdek sürücüsü gerektirmeyen (driverless)** hafif Windows servisi ve modern kontrol paneli.
@@ -27,9 +28,25 @@ Oyun bilgisayarlarında tam performans için prizde kullanmak gerekir; ancak pil
 </table>
 
 <details>
-<summary>İngilizce Arayüz Görselleri (Dark & Light Theme)</summary>
+<summary>Tüm 4 Renk Paleti ve İngilizce Arayüz Görselleri</summary>
 <br/>
 <table>
+  <tr>
+    <th align="center">OMEN Crimson & Obsidian</th>
+    <th align="center">Victus Cobalt & Electric Cyan</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dark-en.png" alt="OMEN Crimson Paleti" width="420"/></td>
+    <td><img src="docs/screenshots/palette-cobalt.png" alt="Victus Cobalt Paleti" width="420"/></td>
+  </tr>
+  <tr>
+    <th align="center">Emerald Carbon</th>
+    <th align="center">Hyper Violet & Plasma Cyan</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/palette-emerald.png" alt="Emerald Carbon Paleti" width="420"/></td>
+    <td><img src="docs/screenshots/palette-violet.png" alt="Hyper Violet Paleti" width="420"/></td>
+  </tr>
   <tr>
     <th align="center">Dark Theme (English)</th>
     <th align="center">Light Theme (English)</th>
@@ -50,7 +67,7 @@ Oyun bilgisayarlarında tam performans için prizde kullanmak gerekir; ancak pil
 - **Akıllı Histerezis & Otomatik Onarım:** Varsayılan olarak `%80`'de şarjı durdurur, `%75` ve altına inince tekrar `%80`'e kadar doldurur. Uyku/uyanma veya diğer HP servislerinin sıfırlamasına karşı korumayı otomatik olarak yeniden uygular.
 - **Bilgisayar Kapalıyken Koruma (`Off-Mode`):** Kapanışta `SBIS` (veya `SBTC`) modunu firmware'e yazarak gece prizde `%100`'e dolmasını engeller.
 - **1 Kez %100 Doldur (Yolculuk Modu):** Dışarı çıkacağınız zaman tek tıkla tek seferlik `%100` dolum yapar, sonrasında otomatik olarak `%80` sınırına döner.
-- **Koyu & Açık Tema + 6 Dil Desteği:** Yeniden başlatma gerekmeden anında **Koyu / Açık tema** (Windows başlık çubuğu ve sistem tepsisi menüsü dahil) ve **6 dil** (`Türkçe`, `English`, `Deutsch`, `Español`, `Français`, `Português`) arasında geçiş.
+- **Modern Fluent Arayüz + 4 Renk Paleti + Koyu/Açık Tema + 6 Dil:** Özel çizim yuvarlatılmış modern kontroller (Toggle Switch, `[ − ] 80% [ + ]` sayaç, vektör oklu menüler), anında değiştirilebilir **4 renk paleti** (`OMEN Crimson`, `Victus Cobalt`, `Emerald Carbon`, `Hyper Violet`), **Koyu / Açık tema** (Windows 11 başlık çubuğu ve sistem tepsisi menüsü dahil) ve **6 dil** (`Türkçe`, `English`, `Deutsch`, `Español`, `Français`, `Português`).
 - **%100 Çevrimdışı ve Güvenli Kaldırma:** Hiçbir ağ erişimi veya telemetri yoktur; `Uninstall.cmd` çalıştırıldığında şarj modu mutlaka normal **`Auto`** durumuna geri döndürülür.
 
 ---
@@ -150,6 +167,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 - **İşletim Sistemi:** Windows 10 veya Windows 11 (64-bit, yerleşik .NET Framework 4.8).
 - **Donanım:** ACPI DSDT/SSDT tablosunda `GBCO`/`SBCO` (`0x2B`) bulunan HP Victus, OMEN ve uyumlu HP dizüstü bilgisayarlar.
   - Doğrulanan donanım: **HP Victus 16-s1xxx (BIOS F.15)**.
+
+---
+
+## Güvenlik ve Pil Sağlığı (SSS)
+
+- **Uzun vadede pile zararı olur mu?** Hayır, tam tersi pil ömrünü ciddi şekilde uzatır. Lityum-polimer pilleri en hızlı yıpratan şey oyun sıcaklığında sürekli `%100` (`~13.15 V`) yüksek voltajda beklemektir; `%80` (`~12.61 V`, `0.0 W`) seviyesinde dinlenmek yaşlanmayı belirgin biçimde yavaşlatır. *(Öneri: 2–3 ayda bir **1 Kez %100 Doldur** ile normal kullanım döngüsü yapmak pil yüzde ölçümünü taze tutar.)*
+- **Bilgisayarı, anakartı veya BIOS'u bozma riski var mı?** Hayır. BIOS flashlamaz, voltaj/fan değiştirmez, ham EC portlarına (`0x62/0x66`) yazmaz ve zorla deşarj (`WACL = 1`) kullanmaz. Yalnızca HP'nin kendi firmware'indeki resmi `SBIS` şarj kesme anahtarını Windows'un imzalı WMI sürücüsü üzerinden açıp kapatır.
+- **Kaldırırken veya format atarken ne olur?** `Uninstall.cmd` kaldırmadan önce şarjı mutlaka normal `Auto` (`0x0000`) moduna geri döndürür. Format gibi bir durumda `SBIS` açık kalsa bile şarj kablosunu çıkarıp güç tuşuna 15 saniye basılı tutarak yapılan standart HP EC sıfırlaması anında normale döndürür.
 
 ---
 

@@ -41,13 +41,14 @@ namespace VictusBattery.TrayApp
         private bool _allowClose;
 
         private bool _isDarkTheme;
-        private ThemePalette _palette;
-        private bool _themeButtonHovered;
+        private string _paletteKey;
+        private ThemeColors _palette;
 
         private bool _controlsInitialized;
         private bool _isDirty;
         private bool _suppressDirtyEvents;
         private bool _suppressLanguageEvents;
+        private bool _suppressPaletteEvents;
         private bool _isSaving;
         private bool _isInstallingService;
         private int _feedbackTone;
@@ -68,8 +69,9 @@ namespace VictusBattery.TrayApp
         private BufferedPanel _headerPanel;
         private Label _lblTitle;
         private Label _lblSubtitle;
-        private ComboBox _cmbLanguage;
-        private Button _btnThemeToggle;
+        private ModernDropdown _cmbPalette;
+        private ModernDropdown _cmbLanguage;
+        private ModernButton _btnThemeToggle;
         private BufferedPanel _badgePanel;
 
         // Card 1: Live Battery & Power
@@ -95,20 +97,20 @@ namespace VictusBattery.TrayApp
         // Card 2: Limiter Settings
         private BufferedPanel _cardSettings;
         private Label _lblCard2Header;
-        private CheckBox _chkEnabled;
+        private ModernToggleSwitch _chkEnabled;
         private Label _lblPresetHeader;
-        private Button _btnPreset70;
-        private Button _btnPreset80;
-        private Button _btnPreset90;
+        private ModernButton _btnPreset70;
+        private ModernButton _btnPreset80;
+        private ModernButton _btnPreset90;
         private Label _lblStopThreshold;
-        private NumericUpDown _numStopThreshold;
+        private ModernStepper _numStopThreshold;
         private Label _lblStartThreshold;
-        private NumericUpDown _numStartThreshold;
+        private ModernStepper _numStartThreshold;
         private Label _lblOffMode;
-        private ComboBox _cmbOffMode;
+        private ModernDropdown _cmbOffMode;
         private Label _lblOffModeHint;
-        private Button _btnSaveConfig;
-        private Button _btnBypass;
+        private ModernButton _btnSaveConfig;
+        private ModernButton _btnBypass;
         private Label _lblSettingsFeedback;
 
         // Card 3: Service & Shortcuts
@@ -117,22 +119,25 @@ namespace VictusBattery.TrayApp
         private Label _lblServiceState;
         private Label _lblLastAction;
         private Label _lblUpdatedAt;
-        private Button _btnInstallService;
-        private Button _btnApplyNow;
-        private Button _btnHideToTray;
+        private ModernButton _btnInstallService;
+        private ModernButton _btnApplyNow;
+        private ModernButton _btnHideToTray;
 
         public MainForm(TrayApplicationContext context)
-            : this(context, false, false)
+            : this(context, false, false, null)
         {
         }
 
-        private MainForm(TrayApplicationContext context, bool overrideTheme, bool isDarkOverride)
+        private MainForm(TrayApplicationContext context, bool overrideTheme, bool isDarkOverride, string paletteOverride)
         {
             _context = context;
             _isDarkTheme = overrideTheme
                 ? isDarkOverride
                 : (_context != null ? _context.IsDarkTheme : ThemeStorage.LoadIsDark());
-            _palette = ThemePalette.For(_isDarkTheme);
+            _paletteKey = !string.IsNullOrEmpty(paletteOverride)
+                ? ThemePalettes.NormalizePaletteKey(paletteOverride)
+                : (_context != null ? _context.PaletteKey : ThemeStorage.LoadPalette());
+            _palette = ThemePalettes.Get(_paletteKey, _isDarkTheme);
             _barFillColor = _palette.Accent;
             _badgeColor = _palette.MutedText;
             _badgeText = Loc.T("BadgeConnecting");
@@ -140,7 +145,7 @@ namespace VictusBattery.TrayApp
             InitializeUi();
             CreateFormIcon();
             ApplyLocalization();
-            ApplyTheme(_isDarkTheme);
+            ApplyTheme(_isDarkTheme, _paletteKey);
             LayoutCards();
 
             Loc.LanguageChanged += OnLanguageChanged;
@@ -148,12 +153,20 @@ namespace VictusBattery.TrayApp
 
         public static void CaptureScreenshot(string outputPath, bool isDark, string langCode)
         {
+            CaptureScreenshot(outputPath, isDark, langCode, ThemeStorage.LoadPalette());
+        }
+
+        public static void CaptureScreenshot(string outputPath, bool isDark, string langCode, string paletteKey)
+        {
             if (string.IsNullOrEmpty(outputPath))
             {
                 throw new ArgumentException("Output PNG path is required.", "outputPath");
             }
 
             Loc.SetLanguage(langCode, false);
+            string normalizedPalette = !string.IsNullOrEmpty(paletteKey)
+                ? ThemePalettes.NormalizePaletteKey(paletteKey)
+                : ThemeStorage.LoadPalette();
 
             LimiterStatus sample = new LimiterStatus();
             sample.ServiceRunning = true;
@@ -196,7 +209,7 @@ namespace VictusBattery.TrayApp
                 Directory.CreateDirectory(dir);
             }
 
-            using (MainForm form = new MainForm(null, true, isDark))
+            using (MainForm form = new MainForm(null, true, isDark, normalizedPalette))
             {
                 form.ShowInTaskbar = false;
                 form.StartPosition = FormStartPosition.Manual;
@@ -229,8 +242,14 @@ namespace VictusBattery.TrayApp
 
         public void ApplyTheme(bool isDark)
         {
+            ApplyTheme(isDark, _paletteKey);
+        }
+
+        public void ApplyTheme(bool isDark, string paletteKey)
+        {
             _isDarkTheme = isDark;
-            _palette = ThemePalette.For(isDark);
+            _paletteKey = ThemePalettes.NormalizePaletteKey(paletteKey);
+            _palette = ThemePalettes.Get(_paletteKey, _isDarkTheme);
 
             SuspendLayout();
 
@@ -243,14 +262,26 @@ namespace VictusBattery.TrayApp
             _lblTitle.ForeColor = _palette.Text;
             _lblSubtitle.ForeColor = _palette.MutedText;
 
-            _cmbLanguage.BackColor = _palette.CardBg;
-            _cmbLanguage.ForeColor = _palette.Text;
-            _cmbLanguage.Invalidate();
+            RefreshPaletteDropdownSwatches();
+            _cmbPalette.Theme = _palette;
+            _suppressPaletteEvents = true;
+            try
+            {
+                int palIdx = ThemePalettes.GetPaletteIndex(_paletteKey);
+                if (_cmbPalette.SelectedIndex != palIdx)
+                {
+                    _cmbPalette.SelectedIndex = palIdx;
+                }
+            }
+            finally
+            {
+                _suppressPaletteEvents = false;
+            }
+
+            _cmbLanguage.Theme = _palette;
 
             _btnThemeToggle.Text = Loc.T(isDark ? "ThemeToLight" : "ThemeToDark");
-            _btnThemeToggle.BackColor = _palette.Bg;
-            _btnThemeToggle.ForeColor = _palette.Text;
-            _btnThemeToggle.Invalidate();
+            _btnThemeToggle.Theme = _palette;
 
             _badgePanel.BackColor = _palette.Bg;
 
@@ -275,25 +306,25 @@ namespace VictusBattery.TrayApp
             // Card 2
             _cardSettings.BackColor = _palette.CardBg;
             _lblCard2Header.ForeColor = _palette.Accent;
-            _chkEnabled.BackColor = _palette.CardBg;
-            _chkEnabled.ForeColor = _palette.Text;
+            _chkEnabled.Theme = _palette;
 
             _lblPresetHeader.ForeColor = _palette.MutedText;
+            _btnPreset70.Theme = _palette;
+            _btnPreset80.Theme = _palette;
+            _btnPreset90.Theme = _palette;
+
             _lblStopThreshold.ForeColor = _palette.Text;
-            _numStopThreshold.BackColor = _palette.InputBg;
-            _numStopThreshold.ForeColor = _palette.Text;
+            _numStopThreshold.Theme = _palette;
 
             _lblStartThreshold.ForeColor = _palette.Text;
-            _numStartThreshold.BackColor = _palette.InputBg;
-            _numStartThreshold.ForeColor = _palette.Text;
+            _numStartThreshold.Theme = _palette;
 
             _lblOffMode.ForeColor = _palette.Text;
-            _cmbOffMode.BackColor = _palette.InputBg;
-            _cmbOffMode.ForeColor = _palette.Text;
-            _cmbOffMode.Invalidate();
+            _cmbOffMode.Theme = _palette;
             _lblOffModeHint.ForeColor = _palette.MutedText;
 
-            ApplyButtonStyle(_btnSaveConfig, _palette.PrimaryBtnBg, _palette.PrimaryBtnBorder, _palette.PrimaryBtnFore);
+            _btnSaveConfig.Theme = _palette;
+            _btnBypass.Theme = _palette;
             UpdatePresetButtonHighlights();
             ApplyFeedbackColor();
 
@@ -303,9 +334,9 @@ namespace VictusBattery.TrayApp
             _lblLastAction.ForeColor = _palette.MutedText;
             _lblUpdatedAt.ForeColor = _palette.MutedText;
 
-            ApplyButtonStyle(_btnInstallService, _palette.DangerBtnBg, _palette.DangerBtnBorder, _palette.DangerBtnFore);
-            ApplyButtonStyle(_btnApplyNow, _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
-            ApplyButtonStyle(_btnHideToTray, _palette.GhostBtnBg, _palette.GhostBtnBorder, _palette.GhostBtnFore);
+            _btnInstallService.Theme = _palette;
+            _btnApplyNow.Theme = _palette;
+            _btnHideToTray.Theme = _palette;
 
             LimiterStatus latest = _lastStatus != null
                 ? _lastStatus
@@ -323,7 +354,7 @@ namespace VictusBattery.TrayApp
                 _lblPowerSummary.ForeColor = _palette.MutedText;
                 _lblStatusLine.ForeColor = _palette.Accent;
                 _lblServiceState.ForeColor = _palette.Text;
-                ApplyButtonStyle(_btnBypass, _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
+                _btnBypass.ButtonStyle = ModernButtonStyle.Secondary;
             }
 
             _badgePanel.Invalidate();
@@ -365,6 +396,7 @@ namespace VictusBattery.TrayApp
             _btnThemeToggle.Text = Loc.T(_isDarkTheme ? "ThemeToLight" : "ThemeToDark");
             _toolTip.SetToolTip(_btnThemeToggle, Loc.T("ThemeTooltip"));
             _toolTip.SetToolTip(_cmbLanguage, Loc.T("LangTooltip"));
+            _toolTip.SetToolTip(_cmbPalette, Loc.T("PaletteTooltip"));
 
             // Card 1
             _lblCard1Header.Text = Loc.T("Card1Header");
@@ -407,11 +439,14 @@ namespace VictusBattery.TrayApp
                 {
                     prevOffIndex = 0;
                 }
-                _cmbOffMode.Items.Clear();
-                _cmbOffMode.Items.Add(Loc.T("OffModeItemInhibit"));
-                _cmbOffMode.Items.Add(Loc.T("OffModeItemHold"));
-                _cmbOffMode.Items.Add(Loc.T("OffModeItemAuto"));
-                _cmbOffMode.SelectedIndex = prevOffIndex;
+                _cmbOffMode.SetItems(
+                    new string[]
+                    {
+                        Loc.T("OffModeItemInhibit"),
+                        Loc.T("OffModeItemHold"),
+                        Loc.T("OffModeItemAuto")
+                    },
+                    prevOffIndex);
             }
             finally
             {
@@ -572,7 +607,7 @@ namespace VictusBattery.TrayApp
             this.StartPosition = FormStartPosition.CenterScreen;
             this.AutoScaleDimensions = new SizeF(96f, 96f);
             this.AutoScaleMode = AutoScaleMode.Dpi;
-            this.ClientSize = new Size(DefaultClientWidth, 728);
+            this.ClientSize = new Size(DefaultClientWidth, 748);
 
             _toolTip = new ToolTip();
             _toolTip.AutoPopDelay = 12000;
@@ -583,74 +618,68 @@ namespace VictusBattery.TrayApp
             // Header
             _headerPanel = new BufferedPanel();
             _headerPanel.Location = new Point(OuterMargin, 12);
-            _headerPanel.Size = new Size(CardWidth, 62);
+            _headerPanel.Size = new Size(CardWidth, 64);
             _headerPanel.BackColor = _palette.Bg;
 
             _lblTitle = new Label();
             _lblTitle.Text = Loc.T("AppTitle");
             _lblTitle.Font = new Font("Segoe UI", 13.5f, FontStyle.Bold);
             _lblTitle.ForeColor = _palette.Text;
-            _lblTitle.Location = new Point(0, 2);
-            _lblTitle.Size = new Size(360, 28);
+            _lblTitle.Location = new Point(0, 1);
+            _lblTitle.Size = new Size(350, 28);
 
             _lblSubtitle = new Label();
             _lblSubtitle.Text = Loc.T("AppSubtitle");
-            _lblSubtitle.Font = new Font("Segoe UI", 8.75f, FontStyle.Regular);
+            _lblSubtitle.Font = new Font("Segoe UI", 8.5f, FontStyle.Regular);
             _lblSubtitle.ForeColor = _palette.MutedText;
-            _lblSubtitle.Location = new Point(1, 33);
-            _lblSubtitle.Size = new Size(416, 20);
+            _lblSubtitle.AutoEllipsis = true;
+            _lblSubtitle.Location = new Point(1, 35);
+            _lblSubtitle.Size = new Size(316, 20);
 
             _badgePanel = new BufferedPanel();
-            _badgePanel.Location = new Point(366, 0);
-            _badgePanel.Size = new Size(238, 28);
+            _badgePanel.Location = new Point(354, 0);
+            _badgePanel.Size = new Size(250, 28);
             _badgePanel.BackColor = _palette.Bg;
             _badgePanel.Paint += OnStatusBadgePaint;
 
-            _cmbLanguage = new ComboBox();
-            _cmbLanguage.DropDownStyle = ComboBoxStyle.DropDownList;
-            _cmbLanguage.FlatStyle = FlatStyle.Flat;
-            _cmbLanguage.DrawMode = DrawMode.OwnerDrawFixed;
-            _cmbLanguage.ItemHeight = 19;
+            _cmbPalette = new ModernDropdown();
+            _cmbPalette.Theme = _palette;
+            _cmbPalette.CornerRadius = 7;
+            _cmbPalette.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
+            _cmbPalette.Location = new Point(322, 33);
+            _cmbPalette.Size = new Size(108, 27);
+            _cmbPalette.SetItems(ThemePalettes.PaletteShortNames, ThemePalettes.GetPaletteIndex(_paletteKey));
+            RefreshPaletteDropdownSwatches();
+            _cmbPalette.SelectedIndexChanged += OnPaletteDropdownChanged;
+
+            _cmbLanguage = new ModernDropdown();
+            _cmbLanguage.Theme = _palette;
+            _cmbLanguage.CornerRadius = 7;
             _cmbLanguage.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
-            _cmbLanguage.Location = new Point(432, 33);
-            _cmbLanguage.Size = new Size(58, 26);
-            _cmbLanguage.BackColor = _palette.CardBg;
-            _cmbLanguage.ForeColor = _palette.Text;
-            _cmbLanguage.Cursor = Cursors.Hand;
-            string[] displayCodes = Loc.LanguageDisplayCodes;
-            for (int i = 0; i < displayCodes.Length; i++)
-            {
-                _cmbLanguage.Items.Add(displayCodes[i]);
-            }
-            _cmbLanguage.SelectedIndex = Loc.GetLanguageIndex(Loc.CurrentLanguage);
-            _cmbLanguage.DrawItem += OnThemedComboDrawItem;
+            _cmbLanguage.Location = new Point(436, 33);
+            _cmbLanguage.Size = new Size(58, 27);
+            _cmbLanguage.SetItems(Loc.LanguageDisplayCodes, Loc.GetLanguageIndex(Loc.CurrentLanguage));
             _cmbLanguage.SelectedIndexChanged += OnLanguageComboChanged;
 
-            _btnThemeToggle = new Button();
-            _btnThemeToggle.UseMnemonic = false;
+            _btnThemeToggle = new ModernButton();
+            _btnThemeToggle.Theme = _palette;
+            _btnThemeToggle.ButtonStyle = ModernButtonStyle.ThemeToggle;
+            _btnThemeToggle.CornerRadius = 13;
             _btnThemeToggle.Text = Loc.T(_isDarkTheme ? "ThemeToLight" : "ThemeToDark");
             _btnThemeToggle.Font = new Font("Segoe UI", 8.0f, FontStyle.Bold);
-            _btnThemeToggle.Location = new Point(496, 33);
-            _btnThemeToggle.Size = new Size(108, 26);
-            _btnThemeToggle.FlatStyle = FlatStyle.Flat;
-            _btnThemeToggle.UseVisualStyleBackColor = false;
-            _btnThemeToggle.FlatAppearance.BorderSize = 0;
-            _btnThemeToggle.BackColor = _palette.Bg;
-            _btnThemeToggle.ForeColor = _palette.Text;
-            _btnThemeToggle.Cursor = Cursors.Hand;
-            _btnThemeToggle.Paint += OnThemeTogglePaint;
-            _btnThemeToggle.MouseEnter += OnThemeToggleMouseEnter;
-            _btnThemeToggle.MouseLeave += OnThemeToggleMouseLeave;
+            _btnThemeToggle.Location = new Point(500, 33);
+            _btnThemeToggle.Size = new Size(104, 27);
             _btnThemeToggle.Click += OnThemeToggleClick;
 
             _headerPanel.Controls.Add(_lblTitle);
             _headerPanel.Controls.Add(_lblSubtitle);
             _headerPanel.Controls.Add(_badgePanel);
+            _headerPanel.Controls.Add(_cmbPalette);
             _headerPanel.Controls.Add(_cmbLanguage);
             _headerPanel.Controls.Add(_btnThemeToggle);
 
             // Card 1: Live Battery & Power
-            _cardBattery = CreateCardPanel(OuterMargin, 82, CardWidth, 206);
+            _cardBattery = CreateCardPanel(OuterMargin, 84, CardWidth, 206);
             _lblCard1Header = CreateSectionHeader(Loc.T("Card1Header"), 16, 12, 572);
 
             _lblPercentage = new Label();
@@ -724,17 +753,15 @@ namespace VictusBattery.TrayApp
             _bannerPanel.Controls.Add(_lblBannerText);
 
             // Card 2: Settings
-            _cardSettings = CreateCardPanel(OuterMargin, 298, CardWidth, 294);
+            _cardSettings = CreateCardPanel(OuterMargin, 300, CardWidth, 312);
             _lblCard2Header = CreateSectionHeader(Loc.T("Card2Header"), 16, 12, 572);
 
-            _chkEnabled = new CheckBox();
-            _chkEnabled.UseMnemonic = false;
+            _chkEnabled = new ModernToggleSwitch();
+            _chkEnabled.Theme = _palette;
             _chkEnabled.Text = Loc.T("ChkEnabled");
             _chkEnabled.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            _chkEnabled.ForeColor = _palette.Text;
-            _chkEnabled.BackColor = _palette.CardBg;
             _chkEnabled.Location = new Point(16, 36);
-            _chkEnabled.Size = new Size(572, 24);
+            _chkEnabled.Size = new Size(572, 26);
             _chkEnabled.Checked = true;
             _chkEnabled.CheckedChanged += OnSettingInputChanged;
 
@@ -742,106 +769,100 @@ namespace VictusBattery.TrayApp
             _lblPresetHeader.Text = Loc.T("PresetLabel");
             _lblPresetHeader.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
             _lblPresetHeader.ForeColor = _palette.MutedText;
-            _lblPresetHeader.Location = new Point(16, 68);
+            _lblPresetHeader.Location = new Point(16, 70);
             _lblPresetHeader.Size = new Size(104, 22);
 
-            _btnPreset70 = CreateActionButton(
+            _btnPreset70 = CreateModernButton(
                 Loc.T("Preset70"),
-                124, 64, 148, 28,
-                _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
+                124, 66, 148, 28,
+                ModernButtonStyle.Secondary);
             _btnPreset70.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
             _btnPreset70.Click += OnPreset70Click;
 
-            _btnPreset80 = CreateActionButton(
+            _btnPreset80 = CreateModernButton(
                 Loc.T("Preset80"),
-                280, 64, 152, 28,
-                _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
+                280, 66, 152, 28,
+                ModernButtonStyle.Secondary);
             _btnPreset80.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
             _btnPreset80.Click += OnPreset80Click;
 
-            _btnPreset90 = CreateActionButton(
+            _btnPreset90 = CreateModernButton(
                 Loc.T("Preset90"),
-                440, 64, 148, 28,
-                _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
+                440, 66, 148, 28,
+                ModernButtonStyle.Secondary);
             _btnPreset90.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
             _btnPreset90.Click += OnPreset90Click;
 
             _lblStopThreshold = new Label();
             _lblStopThreshold.Text = Loc.T("StopThresholdLabel");
             _lblStopThreshold.ForeColor = _palette.Text;
-            _lblStopThreshold.Location = new Point(16, 104);
-            _lblStopThreshold.Size = new Size(440, 22);
+            _lblStopThreshold.Location = new Point(16, 108);
+            _lblStopThreshold.Size = new Size(436, 22);
 
-            _numStopThreshold = new NumericUpDown();
+            _numStopThreshold = new ModernStepper();
+            _numStopThreshold.Theme = _palette;
             _numStopThreshold.Minimum = 50;
             _numStopThreshold.Maximum = 100;
             _numStopThreshold.Value = 80;
-            _numStopThreshold.BackColor = _palette.InputBg;
-            _numStopThreshold.ForeColor = _palette.Text;
-            _numStopThreshold.BorderStyle = BorderStyle.FixedSingle;
-            _numStopThreshold.TextAlign = HorizontalAlignment.Center;
-            _numStopThreshold.Location = new Point(498, 101);
-            _numStopThreshold.Size = new Size(90, 24);
+            _numStopThreshold.Location = new Point(464, 102);
+            _numStopThreshold.Size = new Size(124, 32);
             _numStopThreshold.ValueChanged += OnSettingInputChanged;
 
             _lblStartThreshold = new Label();
             _lblStartThreshold.Text = Loc.T("StartThresholdLabel");
             _lblStartThreshold.ForeColor = _palette.Text;
-            _lblStartThreshold.Location = new Point(16, 136);
-            _lblStartThreshold.Size = new Size(440, 22);
+            _lblStartThreshold.Location = new Point(16, 145);
+            _lblStartThreshold.Size = new Size(436, 22);
 
-            _numStartThreshold = new NumericUpDown();
+            _numStartThreshold = new ModernStepper();
+            _numStartThreshold.Theme = _palette;
             _numStartThreshold.Minimum = 20;
             _numStartThreshold.Maximum = 98;
             _numStartThreshold.Value = 75;
-            _numStartThreshold.BackColor = _palette.InputBg;
-            _numStartThreshold.ForeColor = _palette.Text;
-            _numStartThreshold.BorderStyle = BorderStyle.FixedSingle;
-            _numStartThreshold.TextAlign = HorizontalAlignment.Center;
-            _numStartThreshold.Location = new Point(498, 133);
-            _numStartThreshold.Size = new Size(90, 24);
+            _numStartThreshold.Location = new Point(464, 139);
+            _numStartThreshold.Size = new Size(124, 32);
             _numStartThreshold.ValueChanged += OnSettingInputChanged;
 
             _lblOffMode = new Label();
             _lblOffMode.Text = Loc.T("OffModeLabel");
             _lblOffMode.ForeColor = _palette.Text;
-            _lblOffMode.Location = new Point(16, 168);
+            _lblOffMode.Location = new Point(16, 182);
             _lblOffMode.Size = new Size(272, 22);
 
-            _cmbOffMode = new ComboBox();
-            _cmbOffMode.DropDownStyle = ComboBoxStyle.DropDownList;
-            _cmbOffMode.FlatStyle = FlatStyle.Flat;
-            _cmbOffMode.DrawMode = DrawMode.OwnerDrawFixed;
-            _cmbOffMode.ItemHeight = 18;
-            _cmbOffMode.BackColor = _palette.InputBg;
-            _cmbOffMode.ForeColor = _palette.Text;
-            _cmbOffMode.Location = new Point(294, 165);
-            _cmbOffMode.Size = new Size(294, 24);
-            _cmbOffMode.Items.Add(Loc.T("OffModeItemInhibit"));
-            _cmbOffMode.Items.Add(Loc.T("OffModeItemHold"));
-            _cmbOffMode.Items.Add(Loc.T("OffModeItemAuto"));
-            _cmbOffMode.SelectedIndex = 0;
-            _cmbOffMode.DrawItem += OnThemedComboDrawItem;
+            _cmbOffMode = new ModernDropdown();
+            _cmbOffMode.Theme = _palette;
+            _cmbOffMode.CornerRadius = 7;
+            _cmbOffMode.Font = new Font("Segoe UI", 8.75f, FontStyle.Regular);
+            _cmbOffMode.Location = new Point(294, 178);
+            _cmbOffMode.Size = new Size(294, 30);
+            _cmbOffMode.SetItems(
+                new string[]
+                {
+                    Loc.T("OffModeItemInhibit"),
+                    Loc.T("OffModeItemHold"),
+                    Loc.T("OffModeItemAuto")
+                },
+                0);
             _cmbOffMode.SelectedIndexChanged += OnSettingInputChanged;
 
             _lblOffModeHint = new Label();
             _lblOffModeHint.Text = Loc.T("OffModeHint");
             _lblOffModeHint.Font = new Font("Segoe UI", 8.0f, FontStyle.Regular);
             _lblOffModeHint.ForeColor = _palette.MutedText;
-            _lblOffModeHint.Location = new Point(16, 194);
+            _lblOffModeHint.Location = new Point(16, 214);
             _lblOffModeHint.Size = new Size(572, 20);
 
-            _btnSaveConfig = CreateActionButton(
+            _btnSaveConfig = CreateModernButton(
                 Loc.T("BtnSave"),
-                16, 222, 278, 34,
-                _palette.PrimaryBtnBg, _palette.PrimaryBtnBorder, _palette.PrimaryBtnFore);
+                16, 240, 278, 36,
+                ModernButtonStyle.Primary);
             _btnSaveConfig.Font = new Font("Segoe UI", 9.25f, FontStyle.Bold);
             _btnSaveConfig.Click += OnSaveConfigClick;
 
-            _btnBypass = CreateActionButton(
+            _btnBypass = CreateModernButton(
                 Loc.T("BtnTravel"),
-                310, 222, 278, 34,
-                _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
+                310, 240, 278, 36,
+                ModernButtonStyle.Secondary);
             _btnBypass.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
             _btnBypass.Click += OnBypassClick;
 
@@ -849,7 +870,7 @@ namespace VictusBattery.TrayApp
             _lblSettingsFeedback.Text = string.Empty;
             _lblSettingsFeedback.Font = new Font("Segoe UI", 8.5f, FontStyle.Regular);
             _lblSettingsFeedback.ForeColor = _palette.MutedText;
-            _lblSettingsFeedback.Location = new Point(16, 264);
+            _lblSettingsFeedback.Location = new Point(16, 283);
             _lblSettingsFeedback.Size = new Size(572, 20);
 
             _cardSettings.Controls.Add(_lblCard2Header);
@@ -870,7 +891,7 @@ namespace VictusBattery.TrayApp
             _cardSettings.Controls.Add(_lblSettingsFeedback);
 
             // Card 3: Service & Shortcuts
-            _cardService = CreateCardPanel(OuterMargin, 602, CardWidth, 122);
+            _cardService = CreateCardPanel(OuterMargin, 622, CardWidth, 124);
             _lblCard3Header = CreateSectionHeader(Loc.T("Card3Header"), 16, 12, 572);
 
             _lblServiceState = new Label();
@@ -897,26 +918,26 @@ namespace VictusBattery.TrayApp
             _lblUpdatedAt.Location = new Point(400, 56);
             _lblUpdatedAt.Size = new Size(188, 18);
 
-            _btnInstallService = CreateActionButton(
+            _btnInstallService = CreateModernButton(
                 Loc.T("BtnInstallService"),
-                16, 82, 356, 30,
-                _palette.DangerBtnBg, _palette.DangerBtnBorder, _palette.DangerBtnFore);
+                16, 82, 356, 32,
+                ModernButtonStyle.Danger);
             _btnInstallService.Font = new Font("Segoe UI", 9.0f, FontStyle.Bold);
             _btnInstallService.Visible = false;
             _btnInstallService.Click += OnInstallServiceClick;
 
-            _btnApplyNow = CreateActionButton(
+            _btnApplyNow = CreateModernButton(
                 Loc.T("BtnApplyNow"),
-                16, 82, 210, 30,
-                _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
-            _btnApplyNow.Font = new Font("Segoe UI", 8.75f, FontStyle.Regular);
+                16, 82, 210, 32,
+                ModernButtonStyle.Secondary);
+            _btnApplyNow.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
             _btnApplyNow.Click += OnApplyNowClick;
 
-            _btnHideToTray = CreateActionButton(
+            _btnHideToTray = CreateModernButton(
                 Loc.T("BtnHideToTray"),
-                430, 82, 158, 30,
-                _palette.GhostBtnBg, _palette.GhostBtnBorder, _palette.GhostBtnFore);
-            _btnHideToTray.Font = new Font("Segoe UI", 8.75f, FontStyle.Regular);
+                430, 82, 158, 32,
+                ModernButtonStyle.Ghost);
+            _btnHideToTray.Font = new Font("Segoe UI", 8.75f, FontStyle.Bold);
             _btnHideToTray.Click += OnHideToTrayClick;
 
             _cardService.Controls.Add(_lblCard3Header);
@@ -981,35 +1002,34 @@ namespace VictusBattery.TrayApp
             return lbl;
         }
 
-        private static Button CreateActionButton(
-            string text, int x, int y, int width, int height,
-            Color backColor, Color borderColor, Color foreColor)
+        private ModernButton CreateModernButton(
+            string text, int x, int y, int width, int height, ModernButtonStyle style)
         {
-            Button btn = new Button();
-            btn.UseMnemonic = false;
+            ModernButton btn = new ModernButton();
+            btn.Theme = _palette;
+            btn.ButtonStyle = style;
+            btn.CornerRadius = 8;
             btn.Text = text;
             btn.Location = new Point(x, y);
             btn.Size = new Size(width, height);
-            btn.BackColor = backColor;
-            btn.ForeColor = foreColor;
-            btn.FlatStyle = FlatStyle.Flat;
-            btn.UseVisualStyleBackColor = false;
-            btn.FlatAppearance.BorderSize = 1;
-            btn.FlatAppearance.BorderColor = borderColor;
-            btn.Cursor = Cursors.Hand;
             return btn;
         }
 
-        private static void ApplyButtonStyle(Button btn, Color backColor, Color borderColor, Color foreColor)
+        private void RefreshPaletteDropdownSwatches()
         {
-            if (btn == null)
+            if (_cmbPalette == null)
             {
                 return;
             }
 
-            btn.BackColor = backColor;
-            btn.ForeColor = foreColor;
-            btn.FlatAppearance.BorderColor = borderColor;
+            _cmbPalette.ItemSwatchColors.Clear();
+            string[] keys = ThemePalettes.PaletteKeys;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                ThemeColors tc = ThemePalettes.Get(keys[i], _isDarkTheme);
+                _cmbPalette.ItemSwatchColors.Add(tc.Accent);
+            }
+            _cmbPalette.Invalidate();
         }
 
         protected override void OnResize(EventArgs e)
@@ -1245,7 +1265,7 @@ namespace VictusBattery.TrayApp
             if (!connected)
             {
                 _btnBypass.Text = Loc.T("BtnTravel");
-                ApplyButtonStyle(_btnBypass, _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
+                _btnBypass.ButtonStyle = ModernButtonStyle.Secondary;
                 UpdatePresetButtonHighlights();
                 return;
             }
@@ -1255,12 +1275,12 @@ namespace VictusBattery.TrayApp
             if (cfg.BypassOnceTo100)
             {
                 _btnBypass.Text = Loc.T("BtnTravelCancel");
-                ApplyButtonStyle(_btnBypass, _palette.BypassActiveBg, _palette.BypassActiveBorder, _palette.BypassActiveFore);
+                _btnBypass.ButtonStyle = ModernButtonStyle.WarningActive;
             }
             else
             {
                 _btnBypass.Text = Loc.T("BtnTravel");
-                ApplyButtonStyle(_btnBypass, _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
+                _btnBypass.ButtonStyle = ModernButtonStyle.Secondary;
             }
 
             if (!_controlsInitialized || !_isDirty)
@@ -1316,28 +1336,20 @@ namespace VictusBattery.TrayApp
                 return;
             }
 
-            int stopVal = (int)_numStopThreshold.Value;
-            int startVal = (int)_numStartThreshold.Value;
+            int stopVal = _numStopThreshold.Value;
+            int startVal = _numStartThreshold.Value;
 
-            ApplyPresetButtonStyle(_btnPreset70, stopVal == 70 && startVal == 65);
-            ApplyPresetButtonStyle(_btnPreset80, stopVal == 80 && startVal == 75);
-            ApplyPresetButtonStyle(_btnPreset90, stopVal == 90 && startVal == 85);
-        }
-
-        private void ApplyPresetButtonStyle(Button btn, bool active)
-        {
-            if (btn == null)
+            if (_btnPreset70 != null)
             {
-                return;
+                _btnPreset70.IsActive = (stopVal == 70 && startVal == 65);
             }
-
-            if (active)
+            if (_btnPreset80 != null)
             {
-                ApplyButtonStyle(btn, _palette.PresetActiveBg, _palette.PresetActiveBorder, _palette.PresetActiveFore);
+                _btnPreset80.IsActive = (stopVal == 80 && startVal == 75);
             }
-            else
+            if (_btnPreset90 != null)
             {
-                ApplyButtonStyle(btn, _palette.SecondaryBtnBg, _palette.SecondaryBtnBorder, _palette.SecondaryBtnFore);
+                _btnPreset90.IsActive = (stopVal == 90 && startVal == 85);
             }
         }
 
@@ -1394,27 +1406,31 @@ namespace VictusBattery.TrayApp
             Loc.SetLanguage(code, true);
         }
 
+        private void OnPaletteDropdownChanged(object sender, EventArgs e)
+        {
+            if (_suppressPaletteEvents)
+            {
+                return;
+            }
+
+            string nextPalette = ThemePalettes.GetKeyByIndex(_cmbPalette.SelectedIndex);
+            ThemeStorage.SavePalette(nextPalette);
+            ApplyTheme(_isDarkTheme, nextPalette);
+            if (_context != null)
+            {
+                _context.ApplyTheme(_isDarkTheme, nextPalette);
+            }
+        }
+
         private void OnThemeToggleClick(object sender, EventArgs e)
         {
             bool nextDark = !_isDarkTheme;
             ThemeStorage.SaveIsDark(nextDark);
-            ApplyTheme(nextDark);
+            ApplyTheme(nextDark, _paletteKey);
             if (_context != null)
             {
-                _context.ApplyTheme(nextDark);
+                _context.ApplyTheme(nextDark, _paletteKey);
             }
-        }
-
-        private void OnThemeToggleMouseEnter(object sender, EventArgs e)
-        {
-            _themeButtonHovered = true;
-            _btnThemeToggle.Invalidate();
-        }
-
-        private void OnThemeToggleMouseLeave(object sender, EventArgs e)
-        {
-            _themeButtonHovered = false;
-            _btnThemeToggle.Invalidate();
         }
 
         private void OnPreset70Click(object sender, EventArgs e)
@@ -1991,76 +2007,6 @@ namespace VictusBattery.TrayApp
             }
         }
 
-        private void OnThemedComboDrawItem(object sender, DrawItemEventArgs e)
-        {
-            ComboBox combo = sender as ComboBox;
-            if (combo == null)
-            {
-                return;
-            }
-
-            bool isSelected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            bool isComboEdit = (e.State & DrawItemState.ComboBoxEdit) == DrawItemState.ComboBoxEdit;
-
-            Color bgColor = isSelected && !isComboEdit
-                ? _palette.PresetActiveBg
-                : (combo == _cmbLanguage ? _palette.CardBg : _palette.InputBg);
-            Color fgColor = isSelected && !isComboEdit ? _palette.Accent : _palette.Text;
-
-            using (SolidBrush bgBrush = new SolidBrush(bgColor))
-            {
-                e.Graphics.FillRectangle(bgBrush, e.Bounds);
-            }
-
-            if (e.Index >= 0 && e.Index < combo.Items.Count)
-            {
-                string text = combo.Items[e.Index].ToString();
-                e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-                using (SolidBrush textBrush = new SolidBrush(fgColor))
-                using (StringFormat sf = new StringFormat())
-                {
-                    sf.LineAlignment = StringAlignment.Center;
-                    sf.Alignment = combo == _cmbLanguage ? StringAlignment.Center : StringAlignment.Near;
-                    RectangleF textRect = combo == _cmbLanguage
-                        ? new RectangleF(e.Bounds.X, e.Bounds.Y, e.Bounds.Width, e.Bounds.Height)
-                        : new RectangleF(e.Bounds.X + 6f, e.Bounds.Y, Math.Max(1f, e.Bounds.Width - 10f), e.Bounds.Height);
-                    e.Graphics.DrawString(text, combo.Font, textBrush, textRect, sf);
-                }
-            }
-        }
-
-        private void OnThemeTogglePaint(object sender, PaintEventArgs e)
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-
-            using (SolidBrush outerBg = new SolidBrush(_palette.Bg))
-            {
-                e.Graphics.FillRectangle(outerBg, _btnThemeToggle.ClientRectangle);
-            }
-
-            Rectangle rect = new Rectangle(0, 0, _btnThemeToggle.Width - 1, _btnThemeToggle.Height - 1);
-            Color fillColor = _themeButtonHovered ? _palette.ToggleHoverBg : _palette.CardBg;
-            Color borderColor = _themeButtonHovered ? _palette.Accent : _palette.CardBorder;
-
-            using (GraphicsPath path = CreateRoundedRect(rect, 12))
-            using (SolidBrush fill = new SolidBrush(fillColor))
-            using (Pen border = new Pen(borderColor, 1f))
-            {
-                e.Graphics.FillPath(fill, path);
-                e.Graphics.DrawPath(border, path);
-            }
-
-            using (SolidBrush textBrush = new SolidBrush(_palette.Text))
-            using (StringFormat sf = new StringFormat())
-            {
-                sf.Alignment = StringAlignment.Center;
-                sf.LineAlignment = StringAlignment.Center;
-                RectangleF textRect = new RectangleF(0f, 0f, _btnThemeToggle.Width, _btnThemeToggle.Height);
-                e.Graphics.DrawString(_btnThemeToggle.Text, _btnThemeToggle.Font, textBrush, textRect, sf);
-            }
-        }
-
         private void OnCardPaint(object sender, PaintEventArgs e)
         {
             Panel panel = sender as Panel;
@@ -2070,8 +2016,8 @@ namespace VictusBattery.TrayApp
             }
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle rect = new Rectangle(0, 0, panel.Width - 1, panel.Height - 1);
-            using (GraphicsPath path = CreateRoundedRect(rect, 10))
+            RectangleF rect = new RectangleF(0.5f, 0.5f, panel.Width - 1.5f, panel.Height - 1.5f);
+            using (GraphicsPath path = CreateRoundedRect(rect, 10f))
             using (Pen borderPen = new Pen(_palette.CardBorder, 1f))
             {
                 e.Graphics.DrawPath(borderPen, path);
@@ -2087,16 +2033,18 @@ namespace VictusBattery.TrayApp
             }
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle rect = new Rectangle(0, 0, panel.Width - 1, panel.Height - 1);
-            using (GraphicsPath path = CreateRoundedRect(rect, 8))
+            RectangleF rect = new RectangleF(0.5f, 0.5f, panel.Width - 1.5f, panel.Height - 1.5f);
+            using (GraphicsPath path = CreateRoundedRect(rect, 8f))
             using (Pen borderPen = new Pen(_palette.BannerBorder, 1f))
             {
+                Region prevClip = e.Graphics.Clip;
+                e.Graphics.SetClip(path, CombineMode.Intersect);
+                using (SolidBrush accentBar = new SolidBrush(_palette.Accent))
+                {
+                    e.Graphics.FillRectangle(accentBar, 0, 0, 4, panel.Height);
+                }
+                e.Graphics.Clip = prevClip;
                 e.Graphics.DrawPath(borderPen, path);
-            }
-
-            using (SolidBrush accentBar = new SolidBrush(_palette.Accent))
-            {
-                e.Graphics.FillRectangle(accentBar, 0, 6, 4, panel.Height - 12);
             }
         }
 
@@ -2105,33 +2053,63 @@ namespace VictusBattery.TrayApp
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Rectangle rect = new Rectangle(0, 0, _badgePanel.Width - 1, _badgePanel.Height - 1);
-            int alpha = _isDarkTheme ? 36 : 26;
-            Color fillColor = Color.FromArgb(alpha, _badgeColor.R, _badgeColor.G, _badgeColor.B);
-            Color borderColor = Color.FromArgb(140, _badgeColor.R, _badgeColor.G, _badgeColor.B);
-
-            using (GraphicsPath path = CreateRoundedRect(rect, 13))
-            using (SolidBrush fill = new SolidBrush(fillColor))
-            using (Pen border = new Pen(borderColor, 1f))
-            {
-                e.Graphics.FillPath(fill, path);
-                e.Graphics.DrawPath(border, path);
-            }
-
-            using (SolidBrush dot = new SolidBrush(_badgeColor))
-            {
-                int dotY = (_badgePanel.Height - 8) / 2;
-                e.Graphics.FillEllipse(dot, 12, dotY, 8, 8);
-            }
-
+            string text = _badgeText != null ? _badgeText : string.Empty;
             using (Font f = new Font("Segoe UI", 8.0f, FontStyle.Bold))
-            using (SolidBrush textBrush = new SolidBrush(_badgeColor))
-            using (StringFormat sf = new StringFormat())
             {
-                sf.Alignment = StringAlignment.Near;
-                sf.LineAlignment = StringAlignment.Center;
-                RectangleF textRect = new RectangleF(25f, 0f, _badgePanel.Width - 30f, _badgePanel.Height);
-                e.Graphics.DrawString(_badgeText, f, textBrush, textRect, sf);
+                SizeF measured = e.Graphics.MeasureString(text, f);
+                int pillWidth = (int)Math.Ceiling(measured.Width) + 34;
+                if (pillWidth < 110)
+                {
+                    pillWidth = 110;
+                }
+                if (pillWidth > _badgePanel.Width - 2)
+                {
+                    pillWidth = _badgePanel.Width - 2;
+                }
+
+                int pillX = _badgePanel.Width - pillWidth - 1;
+                RectangleF glowOuter = new RectangleF(pillX - 1f, 0.5f, pillWidth + 2f, _badgePanel.Height - 2f);
+                RectangleF rect = new RectangleF(pillX, 1.5f, pillWidth, _badgePanel.Height - 4f);
+
+                int fillAlpha = _isDarkTheme ? 34 : 24;
+                Color glowColor = Color.FromArgb(_isDarkTheme ? 48 : 30, _badgeColor.R, _badgeColor.G, _badgeColor.B);
+                Color fillColor = Color.FromArgb(fillAlpha, _badgeColor.R, _badgeColor.G, _badgeColor.B);
+                Color borderColor = Color.FromArgb(165, _badgeColor.R, _badgeColor.G, _badgeColor.B);
+
+                using (GraphicsPath glowPath = CreateRoundedRect(glowOuter, 13))
+                using (Pen glowPen = new Pen(glowColor, 2.2f))
+                {
+                    e.Graphics.DrawPath(glowPen, glowPath);
+                }
+
+                using (GraphicsPath path = CreateRoundedRect(rect, 12))
+                using (SolidBrush fill = new SolidBrush(fillColor))
+                using (Pen border = new Pen(borderColor, 1.1f))
+                {
+                    e.Graphics.FillPath(fill, path);
+                    e.Graphics.DrawPath(border, path);
+                }
+
+                float dotCenterY = rect.Y + (rect.Height / 2.0f);
+                float dotCenterX = rect.X + 14.0f;
+                using (SolidBrush dotGlow = new SolidBrush(Color.FromArgb(65, _badgeColor.R, _badgeColor.G, _badgeColor.B)))
+                using (SolidBrush dot = new SolidBrush(_badgeColor))
+                {
+                    e.Graphics.FillEllipse(dotGlow, dotCenterX - 6.5f, dotCenterY - 6.5f, 13f, 13f);
+                    e.Graphics.FillEllipse(dot, dotCenterX - 3.7f, dotCenterY - 3.7f, 7.4f, 7.4f);
+                }
+
+                using (SolidBrush textBrush = new SolidBrush(_badgeColor))
+                using (StringFormat sf = new StringFormat())
+                {
+                    sf.Alignment = StringAlignment.Near;
+                    sf.LineAlignment = StringAlignment.Center;
+                    sf.FormatFlags = StringFormatFlags.NoWrap;
+                    sf.Trimming = StringTrimming.EllipsisCharacter;
+                    sf.HotkeyPrefix = HotkeyPrefix.None;
+                    RectangleF textRect = new RectangleF(rect.X + 24f, rect.Y, Math.Max(1f, rect.Width - 30f), rect.Height);
+                    e.Graphics.DrawString(text, f, textBrush, textRect, sf);
+                }
             }
         }
 
@@ -2146,10 +2124,11 @@ namespace VictusBattery.TrayApp
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-            Rectangle trackRect = new Rectangle(0, 2, width - 1, height - 5);
-            using (GraphicsPath trackPath = CreateRoundedRect(trackRect, 6))
+            RectangleF trackRect = new RectangleF(0.5f, 3.0f, width - 1.5f, height - 6.0f);
+            float radius = (trackRect.Height) / 2.0f;
+            using (GraphicsPath trackPath = CreateRoundedRect(trackRect, radius))
             using (SolidBrush trackBrush = new SolidBrush(_palette.InputBg))
-            using (Pen trackBorder = new Pen(_palette.CardBorder, 1f))
+            using (Pen trackBorder = new Pen(_palette.CardBorder, 1.0f))
             {
                 e.Graphics.FillPath(trackBrush, trackPath);
                 e.Graphics.DrawPath(trackBorder, trackPath);
@@ -2157,66 +2136,81 @@ namespace VictusBattery.TrayApp
 
             if (_barPercentage > 0)
             {
-                int fillWidth = (int)Math.Round(((width - 2) * _barPercentage) / 100.0);
-                if (fillWidth < 6)
+                float fillWidth = (float)Math.Round(((width - 3.0f) * _barPercentage) / 100.0);
+                if (fillWidth < 10.0f)
                 {
-                    fillWidth = 6;
+                    fillWidth = 10.0f;
                 }
 
-                Rectangle fillRect = new Rectangle(1, 3, fillWidth, height - 6);
-                Color secondary = _barFillColor == _palette.Emerald
-                    ? _palette.Accent
-                    : Color.FromArgb(
-                        Math.Min(255, _barFillColor.R + 30),
-                        Math.Min(255, _barFillColor.G + 30),
-                        Math.Min(255, _barFillColor.B + 30));
+                RectangleF fillRect = new RectangleF(1.5f, 4.0f, fillWidth, height - 8.0f);
+                float fillRadius = fillRect.Height / 2.0f;
+                Color secondary;
+                if (_barFillColor == _palette.Emerald)
+                {
+                    secondary = (_palette.AccentSecondary.R > _palette.AccentSecondary.G + 40)
+                        ? ThemePalettes.Blend(_palette.Emerald, Color.FromArgb(0, 215, 185), 0.5)
+                        : _palette.AccentSecondary;
+                }
+                else if (_barFillColor == _palette.Accent)
+                {
+                    secondary = _palette.AccentSecondary;
+                }
+                else
+                {
+                    secondary = ThemePalettes.Blend(_barFillColor, Color.White, 0.24);
+                }
 
-                using (GraphicsPath fillPath = CreateRoundedRect(fillRect, 5))
+                using (GraphicsPath fillPath = CreateRoundedRect(fillRect, fillRadius))
                 using (LinearGradientBrush fillBrush = new LinearGradientBrush(
                     fillRect, _barFillColor, secondary, LinearGradientMode.Horizontal))
                 {
                     e.Graphics.FillPath(fillBrush, fillPath);
                 }
+
+                // Subtle top specular highlight on the fill bar
+                if (fillWidth > 14f)
+                {
+                    using (Pen highlightPen = new Pen(Color.FromArgb(_isDarkTheme ? 55 : 85, 255, 255, 255), 1.0f))
+                    {
+                        e.Graphics.DrawLine(
+                            highlightPen,
+                            fillRect.X + fillRadius,
+                            fillRect.Y + 1.2f,
+                            fillRect.Right - fillRadius,
+                            fillRect.Y + 1.2f);
+                    }
+                }
             }
 
             if (_barShowThreshold)
             {
-                int markerX = (int)Math.Round(((width - 2) * _barThreshold) / 100.0) + 1;
-                if (markerX >= width - 2)
+                float markerX = (float)Math.Round(((width - 4.0f) * _barThreshold) / 100.0) + 1.5f;
+                if (markerX >= width - 3.0f)
                 {
-                    markerX = width - 3;
+                    markerX = width - 3.5f;
                 }
 
-                using (Pen markerPen = new Pen(_palette.MarkerColor, 2f))
+                using (Pen markerGlow = new Pen(Color.FromArgb(65, _palette.Accent.R, _palette.Accent.G, _palette.Accent.B), 4.0f))
+                using (Pen markerPen = new Pen(_palette.MarkerColor, 2.0f))
                 {
-                    e.Graphics.DrawLine(markerPen, markerX, 0, markerX, height - 1);
+                    markerGlow.StartCap = LineCap.Round;
+                    markerGlow.EndCap = LineCap.Round;
+                    markerPen.StartCap = LineCap.Round;
+                    markerPen.EndCap = LineCap.Round;
+                    e.Graphics.DrawLine(markerGlow, markerX, 1.0f, markerX, height - 1.5f);
+                    e.Graphics.DrawLine(markerPen, markerX, 1.0f, markerX, height - 1.5f);
                 }
             }
         }
 
         private static GraphicsPath CreateRoundedRect(Rectangle bounds, int radius)
         {
-            GraphicsPath path = new GraphicsPath();
-            int diameter = radius * 2;
-            if (diameter > bounds.Width)
-            {
-                diameter = bounds.Width;
-            }
-            if (diameter > bounds.Height)
-            {
-                diameter = bounds.Height;
-            }
+            return ModernGraphics.CreateRoundedRect(bounds, radius);
+        }
 
-            Rectangle arc = new Rectangle(bounds.Location, new Size(diameter, diameter));
-            path.AddArc(arc, 180, 90);
-            arc.X = bounds.Right - diameter;
-            path.AddArc(arc, 270, 90);
-            arc.Y = bounds.Bottom - diameter;
-            path.AddArc(arc, 0, 90);
-            arc.X = bounds.Left;
-            path.AddArc(arc, 90, 90);
-            path.CloseFigure();
-            return path;
+        private static GraphicsPath CreateRoundedRect(RectangleF bounds, float radius)
+        {
+            return ModernGraphics.CreateRoundedRect(bounds, radius);
         }
 
         private sealed class BufferedPanel : Panel
