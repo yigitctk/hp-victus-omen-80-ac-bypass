@@ -1,0 +1,19 @@
+# Local runtime logs and hardware diagnostic reports (never commit!)
+logs/
+*.log
+
+# Build outputs (attach release zips to GitHub Releases or build via build.ps1)
+dist/
+bin/
+obj/
+*.pdb
+*.exe
+*.dll
+
+# IDE / Editor files
+.vs/
+*.user
+*.suo
+.vscode/
+.DS_Store
+Thumbs.db
